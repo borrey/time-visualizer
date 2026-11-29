@@ -1,0 +1,54 @@
+{
+    "date": "2026-11-29",
+    "schedule": [
+        {
+            "label": "sleep",
+            "start": "2026-11-29T00:00:00",
+            "end": "2026-11-29T06:00:00",
+            "is_break": true,
+            "order": 1
+        },
+        {
+            "label": "wake up",
+            "start": "2026-11-29T06:00:00",
+            "end": "2026-11-29T06:15:00",
+            "is_break": false,
+            "order": 2
+        },
+        {
+            "label": "breakfast",
+            "start": "2026-11-29T06:15:00",
+            "end": "2026-11-29T06:45:00",
+            "is_break": false,
+            "order": 3,
+            "notes": {
+                "menu": [
+                    "coffee",
+                    "toast",
+                    "salmon salad"
+                ]
+            }
+        },
+        {
+            "label": "meditation",
+            "start": "2026-11-29T06:45:00",
+            "end": "2026-11-29T07:45:00",
+            "is_break": false,
+            "order": 4
+        },
+        {
+            "label": "work",
+            "start": "2026-11-29T07:45:00",
+            "end": "2026-11-29T12:00:00",
+            "is_break": false,
+            "order": 5,
+            "notes": {
+                "task_list": [
+                    "task 1",
+                    "task 2",
+                    "task 3"
+                ]
+            }
+        }
+    ]
+}

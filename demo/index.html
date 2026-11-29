@@ -1,0 +1,382 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>time-visualizer — Day, Week, Quarter & Year Circles</title>
+    <style>
+      :root {
+        --bg: #f8fafc;
+        --card: #ffffff;
+        --border: #e2e8f0;
+        --text: #0f172a;
+        --muted: #64748b;
+        --accent: #4f46e5;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        margin: 0;
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, Helvetica, Arial, sans-serif;
+        background: var(--bg);
+        color: var(--text);
+        line-height: 1.5;
+      }
+
+      header {
+        max-width: 1200px;
+        margin: 0 auto;
+        padding: 32px 24px 16px;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: flex-end;
+        justify-content: space-between;
+        gap: 16px;
+      }
+
+      h1 {
+        margin: 0;
+        font-size: 26px;
+        letter-spacing: -0.02em;
+      }
+
+      .subtitle {
+        margin: 4px 0 0;
+        color: var(--muted);
+        font-size: 14px;
+      }
+
+      .legend {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 14px;
+        font-size: 12.5px;
+        color: var(--muted);
+        background: var(--card);
+        border: 1px solid var(--border);
+        border-radius: 999px;
+        padding: 8px 16px;
+      }
+
+      .legend-item {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        font-weight: 600;
+        color: var(--text);
+      }
+
+      .dot {
+        width: 10px;
+        height: 10px;
+        border-radius: 999px;
+        display: inline-block;
+      }
+
+      .toolbar {
+        max-width: 1200px;
+        margin: 0 auto 20px;
+        padding: 0 24px;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+      }
+
+      .hint {
+        font-size: 13px;
+        color: var(--muted);
+      }
+
+      .actions {
+        display: flex;
+        gap: 8px;
+      }
+
+      .action-btn {
+        border: 1px solid var(--border);
+        background: var(--card);
+        color: var(--text);
+        border-radius: 8px;
+        padding: 7px 12px;
+        font-size: 12.5px;
+        font-weight: 600;
+        cursor: pointer;
+      }
+
+      .action-btn:hover {
+        border-color: #cbd5e1;
+        background: #f1f5f9;
+      }
+
+      .grid {
+        max-width: 1200px;
+        margin: 0 auto;
+        padding: 0 24px 48px;
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(460px, 1fr));
+        gap: 24px;
+      }
+
+      .card {
+        background: var(--card);
+        border: 1px solid var(--border);
+        border-radius: 18px;
+        padding: 22px;
+        box-shadow: 0 4px 16px rgba(15, 23, 42, 0.04);
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+      }
+
+      .card-head {
+        width: 100%;
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        margin-bottom: 12px;
+      }
+
+      .card-title {
+        font-size: 16px;
+        font-weight: 700;
+        margin: 0;
+      }
+
+      .card-meta {
+        font-size: 12px;
+        color: var(--muted);
+      }
+
+      .circle-host {
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        min-height: 410px;
+      }
+
+      .event-log {
+        max-width: 1200px;
+        margin: 0 auto 48px;
+        padding: 0 24px;
+      }
+
+      .log-box {
+        background: #0f172a;
+        color: #e2e8f0;
+        border-radius: 14px;
+        padding: 16px;
+        font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+        font-size: 12px;
+        max-height: 220px;
+        overflow: auto;
+        white-space: pre-wrap;
+      }
+
+      @media (max-width: 560px) {
+        .grid {
+          grid-template-columns: 1fr;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <div>
+        <h1>time-visualizer</h1>
+        <p class="subtitle">
+          Interactive circular views of a Day (96 × 15 min), Week, Quarter, and Year
+        </p>
+      </div>
+      <div class="legend">
+        <span class="legend-item"><span class="dot" style="background:#6366f1"></span>Schedule</span>
+        <span class="legend-item"><span class="dot" style="background:#10b981"></span>Habit</span>
+        <span class="legend-item"><span class="dot" style="background:#f59e0b"></span>Chore</span>
+        <span class="legend-item"><span class="dot" style="background:#64748b"></span>Break</span>
+        <span class="legend-item"><span class="dot" style="background:#10b981;border:2px solid #0f172a"></span>Outer Arc = Done</span>
+        <span class="legend-item"><span class="dot" style="background:#3b82f6"></span>Inner Dot = Eval</span>
+      </div>
+    </header>
+
+    <div class="toolbar">
+      <div class="hint">
+        Day circle loads <code>sample-day-schedule.json</code>. Click any wedge (or drag a range) to edit, add structured JSON notes, evaluate, toggle Break, or mark completed.
+      </div>
+      <div class="actions">
+        <button id="btn-export-day" class="action-btn">Export Day Schedule JSON</button>
+        <button id="btn-export" class="action-btn">Export All JSON</button>
+        <button id="btn-reset" class="action-btn">Reload sample-day-schedule.json</button>
+      </div>
+    </div>
+
+    <main class="grid">
+      <section class="card">
+        <div class="card-head">
+          <h2 class="card-title">Year Circle (Drill-Down)</h2>
+          <span class="card-meta">Click Q1–Q4 → Quarter → Week → Day</span>
+        </div>
+        <div id="year-host" class="circle-host"></div>
+      </section>
+
+      <section class="card">
+        <div class="card-head">
+          <h2 class="card-title">Day Circle</h2>
+          <span class="card-meta">96 wedges × 15 minutes · sample-day-schedule.json</span>
+        </div>
+        <div id="day-host" class="circle-host"></div>
+      </section>
+
+      <section class="card">
+        <div class="card-head">
+          <h2 class="card-title">Quarter Circle</h2>
+          <span class="card-meta">Click any week → Week → Day</span>
+        </div>
+        <div id="quarter-host" class="circle-host"></div>
+      </section>
+
+      <section class="card">
+        <div class="card-head">
+          <h2 class="card-title">Week Circle</h2>
+          <span class="card-meta">Click any day → 96-wedge Day</span>
+        </div>
+        <div id="week-host" class="circle-host"></div>
+      </section>
+    </main>
+
+    <section class="event-log">
+      <div id="log-output" class="log-box">Ready. Click or drag any wedge to edit, evaluate, add notes, or mark completed.</div>
+    </section>
+
+    <script type="module">
+      import {
+        DayCircle,
+        WeekCircle,
+        QuarterCircle,
+        YearCircle,
+      } from '../dist/index.js';
+
+      const logEl = document.getElementById('log-output');
+      const writeLog = (msg) => {
+        logEl.textContent = msg;
+      };
+
+      const onChange = (label) => (wedge) => {
+        writeLog(
+          `[${label}] Updated ${wedge.title} (${wedge.id}):\n` +
+            JSON.stringify(wedge.data, null, 2)
+        );
+      };
+
+      const syncScheduleEverywhere = (doc) => {
+        year.setDaySchedule(doc);
+        quarter.setDaySchedule(doc);
+        week.setDaySchedule(doc);
+        if (doc.date === day.getScheduleDate()) {
+          day.loadSchedule(doc);
+        }
+        writeLog(JSON.stringify(doc, null, 2));
+      };
+
+      const day = new DayCircle('#day-host', {
+        size: 420,
+        showCurrentTime: true,
+        onWedgeChange: () => {
+          const doc = day.toScheduleJSON();
+          year.setDaySchedule(doc);
+          quarter.setDaySchedule(doc);
+          week.setDaySchedule(doc);
+          writeLog(JSON.stringify(doc, null, 2));
+        },
+      });
+
+      const week = new WeekCircle('#week-host', {
+        size: 400,
+        weekStartDate: '2026-11-23',
+        showCurrentTime: true,
+        drillDown: true,
+        onDayScheduleChange: (_date, doc) => syncScheduleEverywhere(doc),
+        onWedgeChange: onChange('Week'),
+      });
+
+      const quarter = new QuarterCircle('#quarter-host', {
+        size: 400,
+        quarter: 4,
+        year: 2026,
+        granularity: 'weeks',
+        showCurrentTime: true,
+        drillDown: true,
+        onDayScheduleChange: (_date, doc) => syncScheduleEverywhere(doc),
+        onWedgeChange: onChange('Quarter'),
+      });
+
+      const year = new YearCircle('#year-host', {
+        size: 400,
+        year: 2026,
+        showCurrentTime: true,
+        drillDown: true,
+        onDayScheduleChange: (_date, doc) => syncScheduleEverywhere(doc),
+        onWedgeChange: onChange('Year'),
+      });
+
+      async function loadDayScheduleFromFile() {
+        const response = await fetch('../sample-day-schedule.json', { cache: 'no-store' });
+        if (!response.ok) {
+          throw new Error(`Failed to fetch sample-day-schedule.json (${response.status})`);
+        }
+        const scheduleDoc = await response.json();
+        day.loadSchedule(scheduleDoc);
+        year.setDaySchedule(scheduleDoc);
+        quarter.setDaySchedule(scheduleDoc);
+        week.setDaySchedule(scheduleDoc);
+        writeLog(JSON.stringify(day.toScheduleJSON(), null, 2));
+      }
+
+      async function seedSampleData() {
+        await loadDayScheduleFromFile();
+
+        week.clearAll();
+        week.setWedge('mon', { label: 'Sprint Kickoff', category: 'schedule', completed: true, evaluation: 'great' });
+        week.setWedge('tue', { label: 'Strength Habit', category: 'habit', completed: true, evaluation: 'good', notes: 'Upper body session done.' });
+        week.setWedge('wed', { label: 'Deep Focus', category: 'schedule', completed: true, evaluation: 'great' });
+        week.setWedge('thu', { label: 'House Reset', category: 'chore', completed: true, evaluation: 'okay', notes: 'Vacuumed & cleared desk.' });
+        week.setWedge('fri', { label: 'Demo & Ship', category: 'schedule', completed: true, evaluation: 'great' });
+        week.setWedge('sat', { label: 'Long Run', category: 'habit', completed: false, notes: '10km trail run planned.' });
+        week.setWedge('sun', { label: '5 blocks', category: 'schedule', completed: false, notes: 'Click to open 2026-11-29 DayCircle' });
+
+        quarter.clearAll();
+        quarter.setWedge('w48', { label: '1d · 5 blk', category: 'schedule', notes: 'Contains 2026-11-29 schedule' });
+
+        year.clearAll();
+        year.setWedge('q1', { label: 'Health Routine', category: 'habit', completed: true, evaluation: 'great', notes: 'Built consistent morning routine.' });
+        year.setWedge('q2', { label: 'Core Build', category: 'schedule', completed: true, evaluation: 'good' });
+        year.setWedge('q3', { label: 'Home Projects', category: 'chore', completed: true, evaluation: 'okay', notes: 'Finished studio reorganization.' });
+        year.setWedge('q4', { label: 'Launch & Review', category: 'schedule', completed: false, notes: 'Click Q4 to open Quarter → Week → Day' });
+      }
+
+      seedSampleData().catch((err) => writeLog(String(err)));
+
+      document.getElementById('btn-reset').addEventListener('click', () => {
+        seedSampleData().catch((err) => writeLog(String(err)));
+      });
+
+      document.getElementById('btn-export-day').addEventListener('click', () => {
+        writeLog(JSON.stringify(day.toScheduleJSON(), null, 2));
+      });
+
+      document.getElementById('btn-export').addEventListener('click', () => {
+        const snapshot = {
+          day: day.toScheduleJSON(),
+          week: week.toJSON(),
+          quarter: quarter.toJSON(),
+          year: year.toJSON(),
+        };
+        writeLog(JSON.stringify(snapshot, null, 2));
+      });
+    </script>
+  </body>
+</html>

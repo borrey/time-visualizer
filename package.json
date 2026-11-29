@@ -1,0 +1,45 @@
+{
+  "name": "time-visualizer",
+  "version": "0.1.0",
+  "description": "Zero-dependency TypeScript/SVG library for interactive circular visualizations of a Day (96 × 15-min wedges), Week, Quarter, and Year.",
+  "type": "module",
+  "main": "./dist/index.js",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./web-components": {
+      "types": "./dist/web-components.d.ts",
+      "import": "./dist/web-components.js"
+    }
+  },
+  "files": [
+    "dist",
+    "README.md"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc --noEmit",
+    "test": "node --test tests/*.test.mjs",
+    "dev": "node scripts/dev-server.mjs"
+  },
+  "keywords": [
+    "time",
+    "visualizer",
+    "circle",
+    "svg",
+    "calendar",
+    "schedule",
+    "habits",
+    "chores",
+    "web-components",
+    "typescript"
+  ],
+  "license": "MIT",
+  "devDependencies": {
+    "typescript": "^5.8.3"
+  }
+}
