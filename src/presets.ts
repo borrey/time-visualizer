@@ -1,6 +1,7 @@
 import { formatHourLabel, formatMinutes24 } from './geometry.js';
 import type {
   DayCircleOptions,
+  MonthCircleOptions,
   QuarterCircleOptions,
   TickMark,
   WedgeDescriptor,
@@ -193,6 +194,8 @@ export function createWeekPreset(options: WeekCircleOptions = {}): CirclePreset 
       period: {
         year: dayDate.getFullYear(),
         quarter: getQuarterForDate(dayDate),
+        month: dayDate.getMonth() + 1,
+        week: getWeekOfYear(dayDate, dayDate.getFullYear(), weekStartsOn),
         date: isoDate,
         startDate: isoDate,
         endDate: isoDate,
@@ -233,12 +236,97 @@ export function createWeekPreset(options: WeekCircleOptions = {}): CirclePreset 
   };
 }
 
+export function getMonthInfo(month1Based: number): { id: string; name: string; short: string } {
+  const idx = Math.max(0, Math.min(11, Math.round(month1Based) - 1));
+  return MONTHS[idx];
+}
+
 export function daysInMonth(year: number, monthIndex0: number): number {
   return new Date(year, monthIndex0 + 1, 0).getDate();
 }
 
 export function getQuarterForDate(date: Date): 1 | 2 | 3 | 4 {
   return (Math.floor(date.getMonth() / 3) + 1) as 1 | 2 | 3 | 4;
+}
+
+/**
+ * Generate a Month circle composed of its calendar weeks (typically 4–6 wedges),
+ * using continuous week-of-the-year numbers (W1–W53) and daily perimeter ticks.
+ */
+export function createMonthPreset(options: MonthCircleOptions = {}): CirclePreset {
+  const refDate = options.date ?? new Date();
+  const year = options.year ?? refDate.getFullYear();
+  const month = Math.max(1, Math.min(12, Math.round(options.month ?? refDate.getMonth() + 1)));
+  const weekStartsOn = options.weekStartsOn ?? 'monday';
+
+  const mIdx = month - 1;
+  const mInfo = MONTHS[mIdx];
+  const mDays = daysInMonth(year, mIdx);
+  const monthStart = new Date(year, mIdx, 1);
+  const monthEnd = new Date(year, mIdx, mDays);
+  const quarter = getQuarterForDate(monthStart);
+
+  const firstWeekStart = startOfWeek(monthStart, weekStartsOn);
+  const weekStarts: Date[] = [];
+  let cursor = firstWeekStart;
+  while (cursor <= monthEnd) {
+    weekStarts.push(cursor);
+    cursor = addDays(cursor, 7);
+  }
+
+  const totalWeeks = weekStarts.length;
+  const stepAngle = 360 / totalWeeks;
+  const totalSpanMs = addDays(weekStarts[totalWeeks - 1], 7).getTime() - firstWeekStart.getTime();
+
+  const wedges: WedgeDescriptor[] = weekStarts.map((ws, i) => {
+    const we = addDays(ws, 6);
+    const weekNum = getWeekOfYear(ws, year, weekStartsOn);
+    return {
+      index: i,
+      id: `w${weekNum}`,
+      title: `Week ${weekNum} · ${formatMonthDay(ws)} – ${formatMonthDay(we)}, ${year}`,
+      shortLabel: `W${weekNum}`,
+      startAngle: i * stepAngle,
+      endAngle: (i + 1) * stepAngle,
+      period: {
+        year,
+        quarter,
+        month,
+        week: weekNum,
+        startDate: formatLocalDate(ws),
+        endDate: formatLocalDate(we),
+      },
+      data: {},
+    };
+  });
+
+  const ticks: TickMark[] = [];
+  const totalDays = totalWeeks * 7;
+  for (let d = 0; d < totalDays; d++) {
+    const isWeekStart = d % 7 === 0;
+    const tickDate = addDays(firstWeekStart, d);
+    ticks.push({
+      angle: (d / totalDays) * 360,
+      major: isWeekStart,
+      label: isWeekStart ? formatMonthDay(tickDate) : undefined,
+    });
+  }
+
+  return {
+    wedges,
+    ticks,
+    defaultTitle: `${mInfo.short} ${year}`,
+    defaultSubtitle: `${totalWeeks} weeks · ${mDays}d`,
+    defaultPadAngle: 1.6,
+    defaultInnerRadiusRatio: 0.36,
+    defaultOuterRadiusRatio: 0.82,
+    currentAngle: (date: Date) => {
+      const nowMs = date.getTime();
+      const startMs = firstWeekStart.getTime();
+      if (nowMs < startMs || nowMs >= startMs + totalSpanMs) return null;
+      return ((nowMs - startMs) / totalSpanMs) * 360;
+    },
+  };
 }
 
 /**
@@ -357,6 +445,7 @@ export function createQuarterPreset(options: QuarterCircleOptions = {}): CircleP
       period: {
         year,
         quarter,
+        month: mIdx + 1,
         startDate: formatLocalDate(new Date(year, mIdx, 1)),
         endDate: formatLocalDate(new Date(year, mIdx, mDays)),
       },

@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>time-visualizer — Day, Week, Quarter & Year Circles</title>
+    <title>time-visualizer — Day, Week, Month, Quarter & Year Circles</title>
     <style>
       :root {
         --bg: #f8fafc;
@@ -190,7 +190,7 @@
       <div>
         <h1>time-visualizer</h1>
         <p class="subtitle">
-          Interactive circular views of a Day (96 × 15 min), Week, Quarter, and Year
+          Interactive circular views of a Year, Quarter, Month, Week, and Day (96 × 15 min)
         </p>
       </div>
       <div class="legend">
@@ -218,9 +218,33 @@
       <section class="card">
         <div class="card-head">
           <h2 class="card-title">Year Circle (Drill-Down)</h2>
-          <span class="card-meta">Click Q1–Q4 → Quarter → Week → Day</span>
+          <span class="card-meta">Click Q1–Q4 → Quarter → Month → Week → Day</span>
         </div>
         <div id="year-host" class="circle-host"></div>
+      </section>
+
+      <section class="card">
+        <div class="card-head">
+          <h2 class="card-title">Quarter Circle</h2>
+          <span class="card-meta">3 months · click any month → Month → Week → Day</span>
+        </div>
+        <div id="quarter-host" class="circle-host"></div>
+      </section>
+
+      <section class="card">
+        <div class="card-head">
+          <h2 class="card-title">Month Circle</h2>
+          <span class="card-meta">Nov 2026 (W44–W49) · click any week → Week → Day</span>
+        </div>
+        <div id="month-host" class="circle-host"></div>
+      </section>
+
+      <section class="card">
+        <div class="card-head">
+          <h2 class="card-title">Week Circle</h2>
+          <span class="card-meta">7 days · click any day → 96-wedge Day</span>
+        </div>
+        <div id="week-host" class="circle-host"></div>
       </section>
 
       <section class="card">
@@ -229,22 +253,6 @@
           <span class="card-meta">96 wedges × 15 minutes · sample-day-schedule.json</span>
         </div>
         <div id="day-host" class="circle-host"></div>
-      </section>
-
-      <section class="card">
-        <div class="card-head">
-          <h2 class="card-title">Quarter Circle</h2>
-          <span class="card-meta">Click any week → Week → Day</span>
-        </div>
-        <div id="quarter-host" class="circle-host"></div>
-      </section>
-
-      <section class="card">
-        <div class="card-head">
-          <h2 class="card-title">Week Circle</h2>
-          <span class="card-meta">Click any day → 96-wedge Day</span>
-        </div>
-        <div id="week-host" class="circle-host"></div>
       </section>
     </main>
 
@@ -256,6 +264,7 @@
       import {
         DayCircle,
         WeekCircle,
+        MonthCircle,
         QuarterCircle,
         YearCircle,
       } from '../dist/index.js';
@@ -275,6 +284,7 @@
       const syncScheduleEverywhere = (doc) => {
         year.setDaySchedule(doc);
         quarter.setDaySchedule(doc);
+        month.setDaySchedule(doc);
         week.setDaySchedule(doc);
         if (doc.date === day.getScheduleDate()) {
           day.loadSchedule(doc);
@@ -289,6 +299,7 @@
           const doc = day.toScheduleJSON();
           year.setDaySchedule(doc);
           quarter.setDaySchedule(doc);
+          month.setDaySchedule(doc);
           week.setDaySchedule(doc);
           writeLog(JSON.stringify(doc, null, 2));
         },
@@ -303,11 +314,20 @@
         onWedgeChange: onChange('Week'),
       });
 
+      const month = new MonthCircle('#month-host', {
+        size: 400,
+        month: 11,
+        year: 2026,
+        showCurrentTime: true,
+        drillDown: true,
+        onDayScheduleChange: (_date, doc) => syncScheduleEverywhere(doc),
+        onWedgeChange: onChange('Month'),
+      });
+
       const quarter = new QuarterCircle('#quarter-host', {
         size: 400,
         quarter: 4,
         year: 2026,
-        granularity: 'weeks',
         showCurrentTime: true,
         drillDown: true,
         onDayScheduleChange: (_date, doc) => syncScheduleEverywhere(doc),
@@ -332,6 +352,7 @@
         day.loadSchedule(scheduleDoc);
         year.setDaySchedule(scheduleDoc);
         quarter.setDaySchedule(scheduleDoc);
+        month.setDaySchedule(scheduleDoc);
         week.setDaySchedule(scheduleDoc);
         writeLog(JSON.stringify(day.toScheduleJSON(), null, 2));
       }
@@ -348,14 +369,19 @@
         week.setWedge('sat', { label: 'Long Run', category: 'habit', completed: false, notes: '10km trail run planned.' });
         week.setWedge('sun', { label: '5 blocks', category: 'schedule', completed: false, notes: 'Click to open 2026-11-29 DayCircle' });
 
+        month.clearAll();
+        month.setWedge('w48', { label: '1d · 5 blk', category: 'schedule', notes: 'Contains 2026-11-29 schedule' });
+
         quarter.clearAll();
-        quarter.setWedge('w48', { label: '1d · 5 blk', category: 'schedule', notes: 'Contains 2026-11-29 schedule' });
+        quarter.setWedge(0, { label: 'Foundation', category: 'habit', completed: true, evaluation: 'great' });
+        quarter.setWedge(1, { label: '1d · 5 blk', category: 'schedule', notes: 'Click Nov to open MonthCircle (W44–W49)' });
+        quarter.setWedge(2, { label: 'Year-End', category: 'chore', completed: false });
 
         year.clearAll();
         year.setWedge('q1', { label: 'Health Routine', category: 'habit', completed: true, evaluation: 'great', notes: 'Built consistent morning routine.' });
         year.setWedge('q2', { label: 'Core Build', category: 'schedule', completed: true, evaluation: 'good' });
         year.setWedge('q3', { label: 'Home Projects', category: 'chore', completed: true, evaluation: 'okay', notes: 'Finished studio reorganization.' });
-        year.setWedge('q4', { label: 'Launch & Review', category: 'schedule', completed: false, notes: 'Click Q4 to open Quarter → Week → Day' });
+        year.setWedge('q4', { label: 'Launch & Review', category: 'schedule', completed: false, notes: 'Click Q4 → Nov → W48 → Sun 29' });
       }
 
       seedSampleData().catch((err) => writeLog(String(err)));
@@ -372,6 +398,7 @@
         const snapshot = {
           day: day.toScheduleJSON(),
           week: week.toJSON(),
+          month: month.toJSON(),
           quarter: quarter.toJSON(),
           year: year.toJSON(),
         };

@@ -1,4 +1,4 @@
-export type CircleKind = 'day' | 'week' | 'quarter' | 'year';
+export type CircleKind = 'day' | 'week' | 'month' | 'quarter' | 'year';
 
 export type BuiltInCategory = 'schedule' | 'habit' | 'chore' | 'break' | 'custom';
 export type WedgeCategory = BuiltInCategory | (string & {});
@@ -62,11 +62,13 @@ export interface DayScheduleDocument {
 export interface WedgePeriod {
   year?: number;
   quarter?: 1 | 2 | 3 | 4;
+  /** 1-based calendar month (1 = January .. 12 = December). */
+  month?: number;
   /** 1-based week number within the year (e.g. 1–53). */
   week?: number;
   /** Calendar date in "YYYY-MM-DD" format (used by Day wedges in WeekCircle). */
   date?: string;
-  /** Inclusive start date in "YYYY-MM-DD" format (used by Week/Quarter/Year wedges). */
+  /** Inclusive start date in "YYYY-MM-DD" format (used by Week/Month/Quarter/Year wedges). */
   startDate?: string;
   /** Inclusive end date in "YYYY-MM-DD" format. */
   endDate?: string;
@@ -198,10 +200,10 @@ export interface DayCircleOptions extends TimeCircleOptions {
 export interface DrillDownOptions {
   /**
    * Enable interactive drill-down popups when clicking wedges:
-   * YearCircle → QuarterCircle → WeekCircle → DayCircle.
+   * YearCircle → QuarterCircle → MonthCircle → WeekCircle → DayCircle.
    */
   drillDown?: boolean;
-  /** First day of week used when drilling into Quarter/Week circles. Default: 'monday'. */
+  /** First day of week used when drilling into Month/Quarter/Week circles. Default: 'monday'. */
   weekStartsOn?: 'monday' | 'sunday';
   /** Map of `"YYYY-MM-DD"` dates to `DayScheduleDocument` objects loaded when opening a DayCircle. */
   schedules?: Record<string, DayScheduleDocument>;
@@ -212,6 +214,7 @@ export interface DrillDownOptions {
     kind: CircleKind;
     year?: number;
     quarter?: 1 | 2 | 3 | 4;
+    month?: number;
     weekStartDate?: string;
     date?: string;
   } | null) => void;
@@ -224,14 +227,23 @@ export interface WeekCircleOptions extends TimeCircleOptions, DrillDownOptions {
   weekStartDate?: string;
 }
 
+export interface MonthCircleOptions extends TimeCircleOptions, DrillDownOptions {
+  /** 1-based calendar month (1–12). Defaults to `date.getMonth() + 1`. */
+  month?: number;
+  /** Calendar year. Defaults to `date.getFullYear()`. */
+  year?: number;
+  /** First day of each week wedge. Default: 'monday'. */
+  weekStartsOn?: 'monday' | 'sunday';
+}
+
 export interface QuarterCircleOptions extends TimeCircleOptions, DrillDownOptions {
   /** Quarter number (1-4). Defaults to the quarter of `date` (or current date). */
   quarter?: 1 | 2 | 3 | 4;
   /** Calendar year used for month/week calculations. Defaults to `date.getFullYear()`. */
   year?: number;
   /**
-   * Divide the quarter into 3 month wedges (`'months'`, default) or ~13 clickable week wedges (`'weeks'`).
-   * Drill-down QuarterCircles default to `'weeks'` so clicking a wedge directly opens its WeekCircle.
+   * Divide the quarter into 3 month wedges (`'months'`, default — opens MonthCircle on drill-down)
+   * or ~13–14 week wedges (`'weeks'` — opens WeekCircle directly on drill-down).
    */
   granularity?: 'months' | 'weeks';
   /** Size the 3 month wedges proportionally by exact day count instead of equal 120° thirds. Default: true. */

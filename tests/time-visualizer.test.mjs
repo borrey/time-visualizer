@@ -7,9 +7,11 @@ import { fileURLToPath } from 'node:url';
 import {
   DAY_WEDGE_COUNT,
   DayCircle,
+  MonthCircle,
   QuarterCircle,
   WeekCircle,
   YearCircle,
+  createMonthPreset,
   createQuarterPreset,
   createTimeCircle,
   createYearPreset,
@@ -307,7 +309,32 @@ test('QuarterCircle weeks granularity uses continuous week-of-year numbers acros
   assert.equal(days[6].period.date, '2026-11-29');
 });
 
-test('YearCircle drillDown navigates Year -> Quarter -> Week -> Day and tracks schedules', () => {
+test('MonthCircle creates continuous week-of-year wedges with daily perimeter ticks', () => {
+  const novPreset = createMonthPreset({ month: 11, year: 2026, weekStartsOn: 'monday' });
+  // Nov 2026 starts Sun Nov 1 (week of Oct 26 = W44) and ends Mon Nov 30 (week of Nov 30 = W49) -> 6 weeks
+  assert.equal(novPreset.wedges.length, 6);
+  assert.deepEqual(
+    novPreset.wedges.map((w) => w.shortLabel),
+    ['W44', 'W45', 'W46', 'W47', 'W48', 'W49']
+  );
+  assert.equal(novPreset.ticks.length, 42);
+  assert.equal(novPreset.ticks.filter((t) => t.major).length, 6);
+
+  const nov = new MonthCircle(null, { month: 11, year: 2026 });
+  const w48 = nov.getWedge('w48');
+  assert.ok(w48);
+  assert.equal(w48.period.month, 11);
+  assert.equal(w48.period.quarter, 4);
+  assert.equal(w48.period.week, 48);
+  assert.equal(w48.period.startDate, '2026-11-23');
+  assert.equal(w48.period.endDate, '2026-11-29');
+
+  const svg = nov.toSVGString();
+  assert.match(svg, /Nov 2026/);
+  assert.match(svg, /W48/);
+});
+
+test('YearCircle drillDown navigates Year -> Quarter -> Month -> Week -> Day and tracks schedules', () => {
   const sampleDoc = JSON.parse(fs.readFileSync(sampleSchedulePath, 'utf8'));
   const visited = [];
 
@@ -331,22 +358,29 @@ test('YearCircle drillDown navigates Year -> Quarter -> Week -> Day and tracks s
   assert.equal(dd.getStack()[0].kind, 'quarter');
   assert.equal(dd.getStack()[0].quarter, 4);
 
-  dd.openWeek('2026-11-23', { year: 2026, quarter: 4, weekLabel: 'W48' });
+  dd.openMonth(2026, 11, { quarter: 4 });
   assert.equal(dd.getStack().length, 2);
-  assert.equal(dd.getStack()[1].kind, 'week');
-  assert.equal(dd.getStack()[1].weekStartDate, '2026-11-23');
+  assert.equal(dd.getStack()[1].kind, 'month');
+  assert.equal(dd.getStack()[1].month, 11);
 
-  dd.openDay('2026-11-29', { year: 2026, quarter: 4, weekStartDate: '2026-11-23' });
+  dd.openWeek('2026-11-23', { year: 2026, quarter: 4, month: 11, weekLabel: 'W48' });
   assert.equal(dd.getStack().length, 3);
-  assert.equal(dd.getStack()[2].kind, 'day');
-  assert.equal(dd.getStack()[2].date, '2026-11-29');
+  assert.equal(dd.getStack()[2].kind, 'week');
+  assert.equal(dd.getStack()[2].weekStartDate, '2026-11-23');
+
+  dd.openDay('2026-11-29', { year: 2026, quarter: 4, month: 11, weekStartDate: '2026-11-23' });
+  assert.equal(dd.getStack().length, 4);
+  assert.equal(dd.getStack()[3].kind, 'day');
+  assert.equal(dd.getStack()[3].date, '2026-11-29');
 
   // Schedule stored for 2026-11-29 is preserved
   assert.deepEqual(year.getDaySchedule('2026-11-29'), sampleDoc);
 
-  // Back navigation steps cleanly from Day -> Week -> Quarter -> closed
+  // Back navigation steps cleanly from Day -> Week -> Month -> Quarter -> closed
   dd.goBack();
   assert.equal(dd.getStack().at(-1).kind, 'week');
+  dd.goBack();
+  assert.equal(dd.getStack().at(-1).kind, 'month');
   dd.goToLevel(0);
   assert.equal(dd.getStack().at(-1).kind, 'quarter');
   year.closeDrillDown();
@@ -354,6 +388,6 @@ test('YearCircle drillDown navigates Year -> Quarter -> Week -> Day and tracks s
 
   assert.deepEqual(
     visited.map((v) => v?.kind ?? null),
-    ['quarter', 'week', 'day', 'week', 'quarter', null]
+    ['quarter', 'month', 'week', 'day', 'week', 'month', 'quarter', null]
   );
 });

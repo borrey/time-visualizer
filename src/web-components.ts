@@ -1,5 +1,5 @@
 import { TimeCircle } from './TimeCircle.js';
-import { DayCircle, QuarterCircle, WeekCircle, YearCircle } from './circles.js';
+import { DayCircle, MonthCircle, QuarterCircle, WeekCircle, YearCircle } from './circles.js';
 import type { CircleKind, TimeCircleOptions } from './types.js';
 
 const BaseHTMLElement: typeof HTMLElement =
@@ -15,6 +15,7 @@ abstract class BaseTimeCircleElement<T extends TimeCircle> extends BaseHTMLEleme
       'title',
       'subtitle',
       'readonly',
+      'month',
       'quarter',
       'year',
       'granularity',
@@ -138,6 +139,23 @@ export class TvWeekCircleElement extends BaseTimeCircleElement<WeekCircle> {
   }
 }
 
+export class TvMonthCircleElement extends BaseTimeCircleElement<MonthCircle> {
+  protected get kind(): CircleKind {
+    return 'month';
+  }
+
+  protected createCircle(host: HTMLDivElement, baseOptions: TimeCircleOptions): MonthCircle {
+    const mAttr = Number(this.getAttribute('month'));
+    const yAttr = Number(this.getAttribute('year'));
+    const month = !Number.isNaN(mAttr) && mAttr >= 1 && mAttr <= 12 ? mAttr : undefined;
+    const year = !Number.isNaN(yAttr) && yAttr > 0 ? yAttr : undefined;
+    const startAttr = this.getAttribute('week-starts-on');
+    const weekStartsOn = startAttr === 'sunday' ? 'sunday' : 'monday';
+    const drillDown = this.hasAttribute('drill-down') && this.getAttribute('drill-down') !== 'false';
+    return new MonthCircle(host, { ...baseOptions, month, year, weekStartsOn, drillDown });
+  }
+}
+
 export class TvQuarterCircleElement extends BaseTimeCircleElement<QuarterCircle> {
   protected get kind(): CircleKind {
     return 'quarter';
@@ -169,7 +187,7 @@ export class TvYearCircleElement extends BaseTimeCircleElement<YearCircle> {
 }
 
 /**
- * Register `<tv-day-circle>`, `<tv-week-circle>`, `<tv-quarter-circle>`, and `<tv-year-circle>`
+ * Register `<tv-day-circle>`, `<tv-week-circle>`, `<tv-month-circle>`, `<tv-quarter-circle>`, and `<tv-year-circle>`
  * custom elements in the browser's CustomElementRegistry.
  */
 export function registerTimeVisualizerElements(): void {
@@ -178,6 +196,7 @@ export function registerTimeVisualizerElements(): void {
   const entries: Array<[string, CustomElementConstructor]> = [
     ['tv-day-circle', TvDayCircleElement],
     ['tv-week-circle', TvWeekCircleElement],
+    ['tv-month-circle', TvMonthCircleElement],
     ['tv-quarter-circle', TvQuarterCircleElement],
     ['tv-year-circle', TvYearCircleElement],
   ];

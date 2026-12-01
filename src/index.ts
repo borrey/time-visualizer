@@ -7,6 +7,7 @@ export {
 } from './drilldown.js';
 export {
   DayCircle,
+  MonthCircle,
   QuarterCircle,
   WeekCircle,
   YearCircle,
@@ -20,11 +21,13 @@ export {
   YEAR_WEDGE_COUNT,
   addDays,
   createDayPreset,
+  createMonthPreset,
   createQuarterPreset,
   createWeekPreset,
   createYearPreset,
   daysInMonth,
   formatLocalDate,
+  getMonthInfo,
   getQuarterForDate,
   getWeekOfYear,
   parseLocalDate,
@@ -45,6 +48,7 @@ export {
 } from './geometry.js';
 export {
   TvDayCircleElement,
+  TvMonthCircleElement,
   TvQuarterCircleElement,
   TvWeekCircleElement,
   TvYearCircleElement,
@@ -73,6 +77,7 @@ export {
   type DrillDownOptions,
   type EvaluationRating,
   type EvaluationValue,
+  type MonthCircleOptions,
   type QuarterCircleOptions,
   type SerializedTimeCircle,
   type TickMark,

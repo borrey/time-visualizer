@@ -3,12 +3,11 @@ import { TimeDrillDown, type DrillDownFactories } from './drilldown.js';
 import { timeStringToWedgeIndex } from './geometry.js';
 import {
   createDayPreset,
+  createMonthPreset,
   createQuarterPreset,
   createWeekPreset,
   createYearPreset,
-  formatLocalDate,
-  parseLocalDate,
-  startOfWeek,
+  getMonthInfo,
 } from './presets.js';
 import {
   formatDateYYYYMMDD,
@@ -21,6 +20,7 @@ import type {
   DayCircleOptions,
   DayScheduleDocument,
   DrillDownOptions,
+  MonthCircleOptions,
   QuarterCircleOptions,
   SerializedTimeCircle,
   WedgeEntry,
@@ -31,6 +31,7 @@ import type {
 function createDrillDownFactories(): DrillDownFactories {
   return {
     createQuarter: (container, opts) => new QuarterCircle(container, opts),
+    createMonth: (container, opts) => new MonthCircle(container, opts),
     createWeek: (container, opts) => new WeekCircle(container, opts),
     createDay: (container, opts) => new DayCircle(container, opts),
   };
@@ -231,8 +232,80 @@ export class WeekCircle extends DrillableTimeCircle {
 }
 
 /**
- * Circular Quarter visualizer composed of 3 month wedges (default) or ~13–14 clickable week wedges (`granularity: 'weeks'`).
- * Set `drillDown: true` to pop open `WeekCircle → DayCircle` when clicking a wedge.
+ * Circular Month visualizer composed of its calendar weeks (typically 4–6 wedges),
+ * using continuous week-of-the-year numbers (W1–W53).
+ * Set `drillDown: true` to pop open `WeekCircle → DayCircle` when clicking any week wedge.
+ */
+export class MonthCircle extends DrillableTimeCircle {
+  private displayYear: number;
+  private displayMonth: number;
+  private displayQuarter: 1 | 2 | 3 | 4;
+  private weekStartsOn: 'monday' | 'sunday';
+
+  constructor(container: HTMLElement | string | null = null, options: MonthCircleOptions = {}) {
+    const isDrill = Boolean(options.drillDown);
+    const userOnClick = options.onWedgeClick;
+    const refDate = options.date ?? new Date();
+    const y = options.year ?? refDate.getFullYear();
+    const m = Math.max(1, Math.min(12, Math.round(options.month ?? refDate.getMonth() + 1)));
+    const q = (Math.floor((m - 1) / 3) + 1) as 1 | 2 | 3 | 4;
+    const weekStartDay = options.weekStartsOn ?? 'monday';
+
+    const resolvedOptions: MonthCircleOptions = {
+      ...options,
+      enablePopover: isDrill ? false : options.enablePopover,
+      enableDragSelect: isDrill ? false : options.enableDragSelect,
+      onWedgeClick: (wedge, event) => {
+        userOnClick?.(wedge, event);
+        if (!isDrill) return;
+        if (event.shiftKey) {
+          this.openEditor(wedge.index);
+          return;
+        }
+        const startDate = wedge.period?.startDate;
+        if (startDate) {
+          this.openWeek(startDate, wedge.shortLabel);
+        }
+      },
+    };
+
+    super('month', createMonthPreset(options), container, resolvedOptions);
+    this.displayYear = y;
+    this.displayMonth = m;
+    this.displayQuarter = q;
+    this.weekStartsOn = weekStartDay;
+
+    const mInfo = getMonthInfo(m);
+    this.initDrillDown({
+      ...options,
+      weekStartsOn: weekStartDay,
+      rootLabel: options.title ?? `${mInfo.short} ${y}`,
+    });
+  }
+
+  /** Programmatically pop open the WeekCircle starting on `weekStartDate` ("YYYY-MM-DD"). */
+  openWeek(weekStartDate: string, weekLabel?: string): this {
+    if (!this.drillDown) {
+      const mInfo = getMonthInfo(this.displayMonth);
+      this.initDrillDown({
+        drillDown: true,
+        weekStartsOn: this.weekStartsOn,
+        rootLabel: this.options.title ?? `${mInfo.short} ${this.displayYear}`,
+      });
+    }
+    this.drillDown?.openWeek(weekStartDate, {
+      year: this.displayYear,
+      quarter: this.displayQuarter,
+      month: this.displayMonth,
+      weekLabel,
+    });
+    return this;
+  }
+}
+
+/**
+ * Circular Quarter visualizer composed of 3 month wedges (default) or ~13–14 week wedges (`granularity: 'weeks'`).
+ * Set `drillDown: true` to pop open `MonthCircle → WeekCircle → DayCircle` when clicking a month wedge.
  */
 export class QuarterCircle extends DrillableTimeCircle {
   private quarterYear: number;
@@ -241,9 +314,10 @@ export class QuarterCircle extends DrillableTimeCircle {
 
   constructor(container: HTMLElement | string | null = null, options: QuarterCircleOptions = {}) {
     const isDrill = Boolean(options.drillDown);
+    const granularity = options.granularity ?? 'months';
     const effectiveOptions: QuarterCircleOptions = {
       ...options,
-      granularity: options.granularity ?? (isDrill ? 'weeks' : 'months'),
+      granularity,
     };
     const userOnClick = options.onWedgeClick;
     const preset = createQuarterPreset(effectiveOptions);
@@ -263,13 +337,13 @@ export class QuarterCircle extends DrillableTimeCircle {
           this.openEditor(wedge.index);
           return;
         }
+        if (granularity === 'months' && wedge.period?.month != null) {
+          this.openMonth(wedge.period.month);
+          return;
+        }
         const startDate = wedge.period?.startDate;
         if (startDate) {
-          const alignedStart =
-            effectiveOptions.granularity === 'weeks'
-              ? startDate
-              : formatLocalDate(startOfWeek(parseLocalDate(startDate), weekStartDay));
-          this.openWeek(alignedStart, wedge.shortLabel);
+          this.openWeek(startDate, wedge.shortLabel);
         }
       },
     };
@@ -284,6 +358,19 @@ export class QuarterCircle extends DrillableTimeCircle {
       weekStartsOn: weekStartDay,
       rootLabel: options.title ?? `Q${qNum} ${qYear}`,
     });
+  }
+
+  /** Programmatically pop open the MonthCircle for a 1-based month (`1`–`12`). */
+  openMonth(month: number): this {
+    if (!this.drillDown) {
+      this.initDrillDown({
+        drillDown: true,
+        weekStartsOn: this.weekStartsOn,
+        rootLabel: this.options.title ?? `Q${this.quarterNumber} ${this.quarterYear}`,
+      });
+    }
+    this.drillDown?.openMonth(this.quarterYear, month, { quarter: this.quarterNumber });
+    return this;
   }
 
   /** Programmatically pop open the WeekCircle starting on `weekStartDate` ("YYYY-MM-DD"). */
@@ -371,6 +458,11 @@ export function createTimeCircle(
   options?: WeekCircleOptions
 ): WeekCircle;
 export function createTimeCircle(
+  kind: 'month',
+  container: HTMLElement | string | null,
+  options?: MonthCircleOptions
+): MonthCircle;
+export function createTimeCircle(
   kind: 'quarter',
   container: HTMLElement | string | null,
   options?: QuarterCircleOptions
@@ -383,13 +475,19 @@ export function createTimeCircle(
 export function createTimeCircle(
   kind: CircleKind,
   container: HTMLElement | string | null,
-  options: DayCircleOptions & WeekCircleOptions & QuarterCircleOptions & YearCircleOptions = {}
+  options: DayCircleOptions &
+    WeekCircleOptions &
+    MonthCircleOptions &
+    QuarterCircleOptions &
+    YearCircleOptions = {}
 ): TimeCircle {
   switch (kind) {
     case 'day':
       return new DayCircle(container, options);
     case 'week':
       return new WeekCircle(container, options);
+    case 'month':
+      return new MonthCircle(container, options);
     case 'quarter':
       return new QuarterCircle(container, options);
     case 'year':
